@@ -1,12 +1,12 @@
 # UrbanSound8K ConvNeXt Fine-Tuning
 
-This project turns short urban audio clips into spectrogram images and compares three ConvNeXt training strategies for sound classification:
+This project compares three ConvNeXt-Base training strategies for urban sound classification. Audio clips are converted into spectrogram images, then classified using:
 
-1. Training ConvNeXt-Base from scratch.
-2. Freezing an ImageNet-pretrained ConvNeXt backbone and training only the classifier head.
-3. Fine-tuning the full ImageNet-pretrained ConvNeXt model.
+1. ConvNeXt trained from random initialization.
+2. ImageNet-pretrained ConvNeXt with a frozen backbone.
+3. ImageNet-pretrained ConvNeXt with full fine-tuning.
 
-The goal is to show a clean transfer-learning experiment: start with raw `.wav` files, create model-ready spectrograms, train multiple regimes under the same split, and report the tradeoff between compute, data efficiency, and accuracy.
+The main goal is to measure how much transfer learning helps when a vision model is adapted to audio spectrograms.
 
 ## Results
 
@@ -18,43 +18,68 @@ These metrics use the UrbanSound8K fold 1 training set with an 80/20 held-out sp
 | Frozen backbone | ImageNet weights | Classifier head | 5 | 53.45% | 56.49% |
 | Full fine-tuning | ImageNet weights | Full model | 6 | 93.98% | 89.71% |
 
-I report held-out validation accuracy here rather than training-set accuracy so the comparison reflects generalization.
-
-## Resume Bullet
-
-Built an UrbanSound8K audio classifier by converting waveforms into spectrogram images and fine-tuning ConvNeXt-Base, comparing scratch training, frozen-feature transfer learning, and full fine-tuning; full fine-tuning improved held-out accuracy from 24.4% to 89.7%.
+Full fine-tuning performed best, improving held-out accuracy from 24.4% to 89.7%. The frozen-backbone model also outperformed training from scratch, suggesting that ImageNet features transfer well to spectrogram images.
 
 ## Project Structure
 
 ```text
 .
-├── scripts/
-│   ├── prepare_data.py            # Prepare local UrbanSound audio folders
-│   ├── train.py                   # Train scratch, frozen, or full fine-tune experiments
-│   └── predict.py                 # Generate predictions from a saved checkpoint
-├── src/urbansound_convnext/
-│   ├── data.py                    # Audio loading, spectrograms, datasets, dataloaders
-│   ├── labels.py                  # UrbanSound label mapping and filename parsing
-│   ├── model.py                   # ConvNeXt adaptation and freezing logic
-│   ├── training.py                # Reusable PyTorch training loop
-│   ├── utils.py                   # Reproducibility and device helpers
-│   └── visualize.py               # Metrics plotting
+├── configs/
+│   ├── scratch.json
+│   ├── frozen.json
+│   └── finetune.json
 ├── reports/
-│   └── baseline_metrics.csv
+│   ├── baseline_metrics.csv
+│   └── experiment_summary.md
+├── scripts/
+│   ├── compare_experiments.py
+│   ├── predict.py
+│   ├── prepare_data.py
+│   └── train.py
+├── src/urbansound_convnext/
+│   ├── data.py
+│   ├── labels.py
+│   ├── model.py
+│   ├── training.py
+│   ├── utils.py
+│   └── visualize.py
 └── tests/
 ```
 
 ## Setup
 
-Create an environment and install the project:
+Clone the repository and enter the project directory:
+
+```bash
+git clone https://github.com/HenryYHong/Spectrogram-Transfer-Learning.git
+cd Spectrogram-Transfer-Learning
+```
+
+Create a virtual environment and install dependencies:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
 ```
 
-Prepare the local audio folders from zip archives:
+Run the lightweight tests:
+
+```bash
+python -m pytest tests
+```
+
+You can also use the included `Makefile`:
+
+```bash
+make setup
+make test
+```
+
+## Data Preparation
+
+Place the UrbanSound training and optional test archives somewhere outside the repo, then prepare the local `data/` directory:
 
 ```bash
 python scripts/prepare_data.py \
@@ -73,11 +98,11 @@ data/
 └── urbansound8k_test.csv
 ```
 
-The data folder is ignored by Git because the audio files are large.
+The `data/`, `runs/`, and checkpoint files are ignored by Git.
 
 ## Training
 
-Run each experiment:
+Run the three experiment modes:
 
 ```bash
 python scripts/train.py --mode scratch --epochs 5 --save-model
@@ -85,7 +110,7 @@ python scripts/train.py --mode frozen --epochs 5 --save-model
 python scripts/train.py --mode finetune --epochs 6 --lr 1e-4 --weight-decay 1e-4 --save-model
 ```
 
-Outputs are written under `runs/<mode>/`:
+Each run writes artifacts under `runs/<mode>/`:
 
 ```text
 runs/finetune/
@@ -97,7 +122,7 @@ runs/finetune/
 
 ## Prediction
 
-Generate a submission-style CSV from a saved checkpoint:
+Generate predictions from a saved checkpoint:
 
 ```bash
 python scripts/predict.py \
@@ -105,6 +130,16 @@ python scripts/predict.py \
   --output-csv runs/finetune/urbansound8k_test_predictions.csv
 ```
 
-## What To Commit
+## Reporting
 
-Commit the project code, README, reports, and tests. Do not commit extracted audio, checkpoints, or generated run folders.
+Create a comparison plot from the baseline metrics:
+
+```bash
+python scripts/compare_experiments.py
+```
+
+The plot is saved to:
+
+```text
+reports/baseline_accuracy.png
+```

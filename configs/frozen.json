@@ -1,0 +1,11 @@
+{
+  "mode": "frozen",
+  "epochs": 5,
+  "batch_size": 32,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "spectrogram_kind": "mel",
+  "validation_size": 0.2,
+  "seed": 42
+}
+
