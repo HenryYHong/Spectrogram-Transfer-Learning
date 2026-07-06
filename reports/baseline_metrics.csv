@@ -1,0 +1,5 @@
+experiment,initialization,trainable_parameters,epochs,final_train_loss,final_train_accuracy,final_val_loss,final_val_accuracy,notes
+scratch_convnext,random,full_model,5,2.00837,0.24521,1.87089,0.24427,Held-out split
+frozen_backbone,imagenet,classifier_head,5,1.38262,0.53448,1.21109,0.56489,Held-out split
+full_finetune,imagenet,full_model,6,0.19429,0.93983,0.30612,0.89714,Held-out split
+mel_full_train_sanity,imagenet,full_model,6,0.01556,1.0,0.00481,1.0,Training loader reused as validation; do not report as held-out validation

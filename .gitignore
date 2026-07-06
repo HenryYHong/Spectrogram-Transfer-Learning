@@ -1,0 +1,25 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+.venv/
+venv/
+env/
+
+# Local data and generated artifacts. Keep these out of GitHub.
+data/
+raw/
+runs/
+models/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# Generated predictions and plots can be recreated.
+*_predictions.csv
+*.png
+
