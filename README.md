@@ -1,6 +1,6 @@
 # UrbanSound8K ConvNeXt Fine-Tuning
 
-This project compares three ConvNeXt-Base training strategies for urban sound classification. Audio clips are converted into spectrogram images, then classified using:
+This project compares three ConvNeXt-Base training strategies for urban sound classification. Audio clips are converted into linear spectrogram images, then classified using:
 
 1. ConvNeXt trained from random initialization.
 2. ImageNet-pretrained ConvNeXt with a frozen backbone.
@@ -58,7 +58,7 @@ cd Spectrogram-Transfer-Learning
 Create a virtual environment and install dependencies:
 
 ```bash
-python3 -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
@@ -105,10 +105,12 @@ The `data/`, `runs/`, and checkpoint files are ignored by Git.
 Run the three experiment modes:
 
 ```bash
-python scripts/train.py --mode scratch --epochs 5 --save-model
-python scripts/train.py --mode frozen --epochs 5 --save-model
-python scripts/train.py --mode finetune --epochs 6 --lr 1e-4 --weight-decay 1e-4 --save-model
+python scripts/train.py --mode scratch --epochs 5 --batch-size 8 --spectrogram-kind linear --save-model
+python scripts/train.py --mode frozen --epochs 5 --batch-size 8 --spectrogram-kind linear --save-model
+python scripts/train.py --mode finetune --epochs 6 --batch-size 8 --spectrogram-kind linear --lr 1e-4 --weight-decay 1e-4 --save-model
 ```
+
+The reported metrics are recorded baselines; reruns can vary slightly by hardware, random seed, and batch size.
 
 Each run writes artifacts under `runs/<mode>/`:
 

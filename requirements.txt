@@ -2,9 +2,10 @@ matplotlib
 numpy
 pandas
 scikit-learn
+scipy
+soundfile
 torch
 torchaudio
 torchvision
 tqdm
 pytest
-

@@ -12,7 +12,7 @@ help:
 	@echo "  train-finetune Fine-tune the full pretrained model"
 
 setup:
-	python3 -m venv .venv
+	python3.11 -m venv .venv
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -e ".[dev]"
 
@@ -23,10 +23,10 @@ compare:
 	$(PYTHON) scripts/compare_experiments.py
 
 train-scratch:
-	$(PYTHON) scripts/train.py --mode scratch --epochs 5 --save-model
+	$(PYTHON) scripts/train.py --mode scratch --epochs 5 --batch-size 8 --spectrogram-kind linear --save-model
 
 train-frozen:
-	$(PYTHON) scripts/train.py --mode frozen --epochs 5 --save-model
+	$(PYTHON) scripts/train.py --mode frozen --epochs 5 --batch-size 8 --spectrogram-kind linear --save-model
 
 train-finetune:
-	$(PYTHON) scripts/train.py --mode finetune --epochs 6 --lr 1e-4 --weight-decay 1e-4 --save-model
+	$(PYTHON) scripts/train.py --mode finetune --epochs 6 --batch-size 8 --spectrogram-kind linear --lr 1e-4 --weight-decay 1e-4 --save-model

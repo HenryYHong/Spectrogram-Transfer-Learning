@@ -13,22 +13,68 @@ from torch.utils.data import DataLoader, Dataset, Subset
 
 from .labels import parse_urbansound_label, wav_sort_key
 
-DEFAULT_SAMPLE_RATE = 22_050
-DEFAULT_CLIP_SECONDS = 4.0
+DEFAULT_SAMPLE_RATE = None
+DEFAULT_CLIP_SECONDS = None
 DEFAULT_IMAGE_SIZE = (224, 224)
+MEL_SAMPLE_RATE = 22_050
+
+
+def read_audio(path: str | Path) -> tuple[torch.Tensor, int]:
+    """Load a WAV file as a channel-first float tensor.
+
+    SoundFile handles the PCM and ADPCM WAV variants in UrbanSound8K without
+    requiring system FFmpeg libraries. Torchaudio and SciPy remain fallbacks.
+    """
+    try:
+        import soundfile as sf
+
+        samples, sample_rate = sf.read(str(path), always_2d=True, dtype="float32")
+        waveform = torch.from_numpy(samples).transpose(0, 1)
+        return waveform, sample_rate
+    except Exception:
+        pass
+
+    try:
+        return torchaudio.load(str(path))
+    except (ImportError, OSError, RuntimeError):
+        pass
+
+    from scipy.io import wavfile
+
+    sample_rate, samples = wavfile.read(str(path))
+    waveform = torch.as_tensor(samples)
+
+    if waveform.ndim == 1:
+        waveform = waveform.unsqueeze(0)
+    else:
+        waveform = waveform.transpose(0, 1)
+
+    if waveform.dtype == torch.uint8:
+        waveform = (waveform.float() - 128.0) / 128.0
+    elif not waveform.is_floating_point():
+        dtype_info = torch.iinfo(waveform.dtype)
+        scale = max(abs(dtype_info.min), dtype_info.max)
+        waveform = waveform.float() / scale
+    else:
+        waveform = waveform.float()
+
+    return waveform, sample_rate
 
 
 def load_waveform(
     path: str | Path,
-    target_sample_rate: int = DEFAULT_SAMPLE_RATE,
-    clip_seconds: float = DEFAULT_CLIP_SECONDS,
+    target_sample_rate: int | None = DEFAULT_SAMPLE_RATE,
+    clip_seconds: float | None = DEFAULT_CLIP_SECONDS,
 ) -> torch.Tensor:
-    """Load audio, convert to mono, resample, and pad or truncate to a fixed length."""
-    waveform, sample_rate = torchaudio.load(str(path))
+    """Load audio, convert to mono, and optionally resample or pad to a fixed length."""
+    waveform, sample_rate = read_audio(path)
     waveform = waveform.mean(dim=0, keepdim=True)
 
-    if sample_rate != target_sample_rate:
+    if target_sample_rate is not None and sample_rate != target_sample_rate:
         waveform = torchaudio.transforms.Resample(sample_rate, target_sample_rate)(waveform)
+
+    if clip_seconds is None or target_sample_rate is None:
+        return waveform
 
     target_length = int(target_sample_rate * clip_seconds)
     if target_length <= 0:
@@ -44,14 +90,15 @@ def load_waveform(
 
 
 def build_spectrogram_transform(
-    kind: str = "mel",
-    sample_rate: int = DEFAULT_SAMPLE_RATE,
+    kind: str = "linear",
+    sample_rate: int | None = DEFAULT_SAMPLE_RATE,
     n_fft: int = 1024,
     hop_length: int = 512,
     n_mels: int = 128,
 ) -> nn.Module:
     """Create a spectrogram transform for image-based ConvNeXt training."""
     if kind == "mel":
+        sample_rate = sample_rate or MEL_SAMPLE_RATE
         return nn.Sequential(
             torchaudio.transforms.MelSpectrogram(
                 sample_rate=sample_rate,
@@ -75,11 +122,14 @@ def audio_to_model_tensor(
     path: str | Path,
     spectrogram_transform: nn.Module | None = None,
     image_transform: nn.Module | None = None,
-    spectrogram_kind: str = "mel",
-    target_sample_rate: int = DEFAULT_SAMPLE_RATE,
-    clip_seconds: float = DEFAULT_CLIP_SECONDS,
+    spectrogram_kind: str = "linear",
+    target_sample_rate: int | None = DEFAULT_SAMPLE_RATE,
+    clip_seconds: float | None = DEFAULT_CLIP_SECONDS,
 ) -> torch.Tensor:
     """Convert one audio file into a 3-channel spectrogram tensor."""
+    if spectrogram_kind == "mel" and target_sample_rate is None:
+        target_sample_rate = MEL_SAMPLE_RATE
+
     spectrogram_transform = spectrogram_transform or build_spectrogram_transform(
         kind=spectrogram_kind,
         sample_rate=target_sample_rate,
@@ -105,9 +155,9 @@ class UrbanSoundSpectrogramDataset(Dataset):
         self,
         audio_dir: str | Path,
         return_targets: bool = True,
-        spectrogram_kind: str = "mel",
-        target_sample_rate: int = DEFAULT_SAMPLE_RATE,
-        clip_seconds: float = DEFAULT_CLIP_SECONDS,
+        spectrogram_kind: str = "linear",
+        target_sample_rate: int | None = DEFAULT_SAMPLE_RATE,
+        clip_seconds: float | None = DEFAULT_CLIP_SECONDS,
         image_size: tuple[int, int] = DEFAULT_IMAGE_SIZE,
     ) -> None:
         self.audio_dir = Path(audio_dir)
@@ -117,6 +167,9 @@ class UrbanSoundSpectrogramDataset(Dataset):
         self.file_paths = sorted(self.audio_dir.glob("*.wav"), key=wav_sort_key)
         if not self.file_paths:
             raise FileNotFoundError(f"No .wav files found in {self.audio_dir}")
+
+        if spectrogram_kind == "mel" and target_sample_rate is None:
+            target_sample_rate = MEL_SAMPLE_RATE
 
         self.return_targets = return_targets
         self.target_sample_rate = target_sample_rate
@@ -154,11 +207,12 @@ def make_train_val_dataloaders(
     val_size: float = 0.2,
     seed: int = 42,
     num_workers: int = 0,
-    spectrogram_kind: str = "mel",
-    target_sample_rate: int = DEFAULT_SAMPLE_RATE,
-    clip_seconds: float = DEFAULT_CLIP_SECONDS,
+    spectrogram_kind: str = "linear",
+    target_sample_rate: int | None = DEFAULT_SAMPLE_RATE,
+    clip_seconds: float | None = DEFAULT_CLIP_SECONDS,
+    stratify: bool = False,
 ) -> tuple[DataLoader, DataLoader, UrbanSoundSpectrogramDataset]:
-    """Create stratified train and validation dataloaders."""
+    """Create train and validation dataloaders."""
     dataset = UrbanSoundSpectrogramDataset(
         audio_dir=audio_dir,
         return_targets=True,
@@ -173,7 +227,7 @@ def make_train_val_dataloaders(
         test_size=val_size,
         random_state=seed,
         shuffle=True,
-        stratify=dataset.labels,
+        stratify=dataset.labels if stratify else None,
     )
 
     train_dataset = Subset(dataset, train_indices)
@@ -194,4 +248,3 @@ def make_train_val_dataloaders(
         pin_memory=torch.cuda.is_available(),
     )
     return train_loader, val_loader, dataset
-

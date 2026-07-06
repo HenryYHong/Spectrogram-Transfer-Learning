@@ -29,7 +29,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_model(checkpoint_path: Path, device: torch.device) -> torch.nn.Module:
+def load_model(checkpoint_path: Path, device: torch.device) -> tuple[torch.nn.Module, dict]:
     checkpoint = torch.load(checkpoint_path, map_location=device)
     config = checkpoint.get("config", {})
     mode = config.get("mode", "finetune")
@@ -42,20 +42,25 @@ def load_model(checkpoint_path: Path, device: torch.device) -> torch.nn.Module:
     model.load_state_dict(checkpoint["model_state_dict"])
     model.to(device)
     model.eval()
-    return model
+    return model, config
 
 
 def main() -> None:
     args = parse_args()
     device = get_device(args.device)
-    model = load_model(args.checkpoint, device)
+    model, config = load_model(args.checkpoint, device)
     test_df = pd.read_csv(args.test_csv)
 
     predictions: list[int] = []
     with torch.no_grad():
         for filename in test_df["filename"]:
             audio_path = args.test_audio_dir / filename
-            inputs = audio_to_model_tensor(audio_path).unsqueeze(0).to(device=device, dtype=torch.float)
+            inputs = audio_to_model_tensor(
+                audio_path,
+                spectrogram_kind=config.get("spectrogram_kind", "linear"),
+                target_sample_rate=config.get("target_sample_rate"),
+                clip_seconds=config.get("clip_seconds"),
+            ).unsqueeze(0).to(device=device, dtype=torch.float)
             outputs = model(inputs)
             predictions.append(outputs.argmax(dim=1).item())
 
@@ -67,4 +72,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

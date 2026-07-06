@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
 
 .venv/
 venv/
@@ -22,4 +23,3 @@ checkpoints/
 # Generated predictions and plots can be recreated.
 *_predictions.csv
 *.png
-

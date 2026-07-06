@@ -6,7 +6,7 @@ How much does transfer learning help when ConvNeXt-Base is adapted from image cl
 
 ## Method
 
-Each audio clip is converted to a mono waveform, resampled to 22.05 kHz, padded or truncated to four seconds, transformed into a mel spectrogram, resized to 224 by 224 pixels, and repeated across three channels for compatibility with ConvNeXt.
+Each audio clip is converted to a mono waveform, transformed into a linear spectrogram, resized to 224 by 224 pixels, and repeated across three channels for compatibility with ConvNeXt.
 
 The comparison uses the same train/validation split and evaluates three training regimes:
 
@@ -34,4 +34,3 @@ Full fine-tuning produced the strongest held-out accuracy, reaching 89.7%. The f
 - Add a confusion matrix to inspect which sound classes are most often confused.
 - Compare mel spectrograms against linear spectrograms and log-mel variants.
 - Try a smaller backbone such as ConvNeXt-Tiny for faster inference.
-

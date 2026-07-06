@@ -36,14 +36,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-dir", default=Path("data"), type=Path)
     parser.add_argument("--mode", choices=["scratch", "frozen", "finetune"], default="finetune")
     parser.add_argument("--epochs", type=int, default=6)
-    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--lr", type=float, default=None)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--val-size", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--num-workers", type=int, default=0)
-    parser.add_argument("--spectrogram-kind", choices=["mel", "linear"], default="mel")
+    parser.add_argument("--spectrogram-kind", choices=["mel", "linear"], default="linear")
+    parser.add_argument("--target-sample-rate", type=int, default=None)
+    parser.add_argument("--clip-seconds", type=float, default=None)
+    parser.add_argument("--stratify", action="store_true")
     parser.add_argument("--output-dir", default=Path("runs"), type=Path)
     parser.add_argument("--save-model", action="store_true")
     return parser.parse_args()
@@ -73,6 +76,9 @@ def main() -> None:
         seed=args.seed,
         num_workers=args.num_workers,
         spectrogram_kind=args.spectrogram_kind,
+        target_sample_rate=args.target_sample_rate,
+        clip_seconds=args.clip_seconds,
+        stratify=args.stratify,
     )
 
     model = build_convnext_classifier(mode=args.mode, num_classes=len(CLASS_ID_TO_SOUND))
@@ -107,6 +113,9 @@ def main() -> None:
         "val_size": args.val_size,
         "seed": args.seed,
         "spectrogram_kind": args.spectrogram_kind,
+        "target_sample_rate": args.target_sample_rate,
+        "clip_seconds": args.clip_seconds,
+        "stratify": args.stratify,
         "total_params": total_params,
         "trainable_params": trainable_params,
     }
@@ -133,4 +142,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

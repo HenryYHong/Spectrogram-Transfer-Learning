@@ -13,6 +13,8 @@ dependencies = [
   "numpy",
   "pandas",
   "scikit-learn",
+  "scipy",
+  "soundfile",
   "torch",
   "torchaudio",
   "torchvision",
@@ -24,4 +26,3 @@ dev = ["pytest"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
